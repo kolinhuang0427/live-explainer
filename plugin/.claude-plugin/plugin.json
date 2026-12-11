@@ -1,0 +1,14 @@
+{
+  "name": "live-explainer",
+  "version": "0.1.0",
+  "description": "Generate verified real-time explainer videos from codebases and topics with progressive playback and MP4 export.",
+  "author": {
+    "name": "kolinhuang0427"
+  },
+  "homepage": "https://github.com/kolinhuang0427/live-explainer",
+  "repository": "https://github.com/kolinhuang0427/live-explainer",
+  "license": "MIT",
+  "skills": [
+    "./"
+  ]
+}

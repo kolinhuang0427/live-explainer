@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="lx-viewer-token" content="">
+  <title>Live Explainer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./stage/theme.css">
+  <link rel="stylesheet" href="./player.css">
+  <script type="module" src="./player.js"></script>
+</head>
+<body>
+  <div id="app" class="lx-app" data-state="connecting" data-chapters-open="false" data-fullscreen="false">
+    <main class="lx-workspace">
+      <section class="lx-viewport" id="stage-viewport" aria-label="Video stage">
+        <div class="lx-stage-frame" id="stage-frame">
+          <div class="lx-stage-host" id="stage-host"></div>
+        </div>
+
+        <!-- Connecting overlay -->
+        <div class="lx-overlay lx-overlay-connecting" id="overlay-connecting" role="status" aria-live="polite">
+          <div class="lx-editorial-card lx-editorial-compact">
+            <div class="lx-kicker-row">
+              <span class="lx-pulse-dot" aria-hidden="true"></span>
+              <span class="lx-overlay-kicker">Connecting</span>
+            </div>
+            <p class="lx-overlay-sub">Opening the live explainer stream…</p>
+          </div>
+        </div>
+
+        <!-- Waiting for first scene overlay (calm editorial design, not a spinner) -->
+        <div class="lx-overlay lx-overlay-waiting" id="overlay-waiting" role="status" aria-live="polite" hidden>
+          <div class="lx-editorial-card">
+            <div class="lx-kicker-row">
+              <span class="lx-pulse-dot" aria-hidden="true"></span>
+              <span class="lx-overlay-kicker">Preparing first scene</span>
+            </div>
+            <h1 class="lx-overlay-title" id="waiting-title">Live Explainer</h1>
+            <p class="lx-overlay-subtitle" id="waiting-subtitle" hidden></p>
+            <div class="lx-note-banner">
+              <span class="lx-note-label">Status</span>
+              <span class="lx-note-text" id="waiting-status"></span>
+            </div>
+            <button type="button" class="lx-btn lx-btn-ghost lx-sound-prompt" id="waiting-sound" hidden></button>
+            <div class="lx-outline-preview" id="waiting-outline-wrap" hidden>
+              <div class="lx-outline-heading">Planned chapters</div>
+              <ol class="lx-outline-list" id="waiting-outline"></ol>
+            </div>
+          </div>
+        </div>
+
+        <!-- Autoplay blocked gesture overlay -->
+        <div class="lx-overlay lx-overlay-gesture" id="overlay-gesture" hidden>
+          <div class="lx-editorial-card lx-editorial-compact lx-gesture-card">
+            <div class="lx-overlay-kicker">Ready to play</div>
+            <h2 class="lx-overlay-title lx-overlay-title-sm" id="gesture-title">Live Explainer</h2>
+            <p class="lx-overlay-sub">Click Play to start playback with narration.</p>
+            <button type="button" class="lx-btn lx-btn-primary lx-btn-lg" id="btn-gesture-play">
+              <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M8 5.5v13l11-6.5z" />
+              </svg>
+              <span>Play</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Holding at live edge overlay -->
+        <div class="lx-overlay lx-overlay-holding" id="overlay-holding" role="status" aria-live="polite" hidden>
+          <div class="lx-editorial-card lx-editorial-compact">
+            <div class="lx-kicker-row">
+              <span class="lx-pulse-dot" aria-hidden="true"></span>
+              <span class="lx-overlay-kicker">Caught up with live edge</span>
+            </div>
+            <div class="lx-holding-next-label">Up next</div>
+            <h2 class="lx-overlay-title lx-overlay-title-sm" id="holding-next-chapter">Next scene</h2>
+            <div class="lx-note-banner" id="holding-note-wrap" hidden>
+              <span class="lx-note-label">Working on</span>
+              <span class="lx-note-text" id="holding-note"></span>
+            </div>
+            <p class="lx-overlay-sub">The next scene is still being written. Playback resumes on its own.</p>
+          </div>
+        </div>
+
+        <!-- Ended overlay -->
+        <div class="lx-overlay lx-overlay-ended" id="overlay-ended" hidden>
+          <div class="lx-editorial-card">
+            <div class="lx-overlay-kicker">Film complete</div>
+            <h2 class="lx-overlay-title lx-overlay-title-sm" id="ended-title">Live Explainer</h2>
+            <p class="lx-overlay-sub" id="ended-meta"></p>
+            <div class="lx-ended-actions">
+              <button type="button" class="lx-btn lx-btn-primary" id="btn-replay">
+                <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M12 5V2L7 6.5 12 11V7.5c3.04 0 5.5 2.46 5.5 5.5S15.04 18.5 12 18.5 6.5 16.04 6.5 13H4.5c0 4.14 3.36 7.5 7.5 7.5s7.5-3.36 7.5-7.5S16.14 5 12 5z" />
+                </svg>
+                <span>Replay</span>
+              </button>
+              <button type="button" class="lx-btn lx-btn-secondary" id="btn-ended-export">
+                <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+                </svg>
+                <span>Export MP4</span>
+              </button>
+              <a class="lx-btn lx-btn-secondary" id="export-download-link" href="#" download hidden>
+                <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M12 16l-5-5h3.5V4h3v7H17l-5 5zm-7 2h14v2H5v-2z" />
+                </svg>
+                <span>Download MP4</span>
+              </a>
+            </div>
+            <div class="lx-export-status" id="ended-export-status" hidden></div>
+            <div class="lx-export-box" id="ended-export-cmd">
+              <div class="lx-export-label">Or export from your terminal</div>
+              <div class="lx-export-cmd-row">
+                <code class="lx-export-code" id="export-command">live-explainer export</code>
+                <button type="button" class="lx-btn lx-btn-ghost lx-btn-sm" id="btn-copy-export">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible chapter drawer -->
+      <aside class="lx-chapters-drawer" id="chapter-drawer" aria-label="Chapters" hidden>
+        <div class="lx-drawer-header">
+          <div class="lx-drawer-title-group">
+            <h2 class="lx-drawer-title">Chapters</h2>
+            <span class="lx-film-status-pill" id="drawer-film-status">Live</span>
+          </div>
+          <button type="button" class="lx-icon-btn" id="btn-chapters-close" aria-label="Close chapters">
+            <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.71 2.88 18.29 9.17 12 2.88 5.71 4.29 4.29l6.3 6.3 6.3-6.3z" />
+            </svg>
+          </button>
+        </div>
+        <ol class="lx-chapters-list" id="chapters-list"></ol>
+      </aside>
+    </main>
+
+    <!-- Transport bar -->
+    <footer class="lx-transport" id="transport">
+      <div class="lx-scrubber-wrap">
+        <div
+          class="lx-scrubber"
+          id="scrubber"
+          role="slider"
+          tabindex="0"
+          aria-label="Playback timeline"
+          aria-valuemin="0"
+          aria-valuemax="0"
+          aria-valuenow="0"
+        >
+          <div class="lx-scrubber-track" id="scrubber-track">
+            <div class="lx-scrubber-known" id="scrubber-known">
+              <div class="lx-scrubber-progress" id="scrubber-progress"></div>
+              <div class="lx-scrubber-ticks" id="scrubber-ticks"></div>
+            </div>
+            <div class="lx-scrubber-live-edge" id="scrubber-live-edge" title="Still being written" hidden>
+              <span class="lx-live-edge-label">writing…</span>
+            </div>
+          </div>
+          <div class="lx-scrubber-thumb" id="scrubber-thumb"></div>
+        </div>
+        <div class="lx-scrubber-tooltip" id="scrubber-tooltip" hidden>0:00</div>
+      </div>
+
+      <div class="lx-controls">
+        <div class="lx-controls-left">
+          <button type="button" class="lx-icon-btn lx-play-btn" id="btn-play-pause" aria-label="Play or pause" title="Play / Pause (Space)">
+            <svg class="lx-icon lx-icon-play" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M8 5.5v13l11-6.5z" />
+            </svg>
+            <svg class="lx-icon lx-icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z" />
+            </svg>
+            <svg class="lx-icon lx-icon-holding" viewBox="0 0 24 24" aria-hidden="true">
+              <circle fill="currentColor" cx="6.5" cy="12" r="2" />
+              <circle fill="currentColor" cx="12" cy="12" r="2" />
+              <circle fill="currentColor" cx="17.5" cy="12" r="2" />
+            </svg>
+          </button>
+
+          <button type="button" class="lx-icon-btn" id="btn-prev" aria-label="Previous scene" title="Previous scene (Up arrow)">
+            <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+            </svg>
+          </button>
+
+          <button type="button" class="lx-icon-btn" id="btn-next" aria-label="Next scene" title="Next scene (Down arrow)">
+            <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M16 6h2v12h-2zm-2 6L5.5 18V6z" />
+            </svg>
+          </button>
+
+          <div class="lx-time" aria-label="Elapsed and total time">
+            <span id="time-elapsed">0:00</span>
+            <span class="lx-time-sep">/</span>
+            <span id="time-total">0:00</span>
+          </div>
+
+          <span class="lx-live-pill" id="live-pill" title="Film is still open and receiving new scenes" hidden>
+            <span class="lx-live-dot" aria-hidden="true"></span>
+            <span>Live</span>
+          </span>
+        </div>
+
+        <div class="lx-controls-right">
+          <button type="button" class="lx-text-btn" id="btn-captions" aria-pressed="true" title="Toggle captions (C)">CC</button>
+          <button type="button" class="lx-text-btn" id="btn-speed" title="Playback speed">1×</button>
+
+          <div class="lx-volume-group">
+            <button type="button" class="lx-icon-btn" id="btn-mute" aria-label="Mute" aria-pressed="false" title="Mute (M)">
+              <svg class="lx-icon lx-icon-vol-on" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+              </svg>
+              <svg class="lx-icon lx-icon-vol-off" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
+              </svg>
+            </button>
+            <input
+              id="volume-slider"
+              class="lx-volume-slider"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value="1"
+              aria-label="Volume"
+            >
+          </div>
+
+          <button type="button" class="lx-text-btn" id="btn-export" title="Export film to MP4">Export MP4</button>
+          <a class="lx-text-btn lx-export-ready-link" id="transport-export-link" href="#" download hidden>Download MP4</a>
+          <button type="button" class="lx-text-btn" id="btn-chapters" aria-expanded="false" aria-controls="chapter-drawer" title="Toggle chapter list">
+            Chapters
+          </button>
+
+          <button type="button" class="lx-icon-btn" id="btn-fullscreen" aria-label="Fullscreen" aria-pressed="false" title="Fullscreen (F)">
+            <svg class="lx-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

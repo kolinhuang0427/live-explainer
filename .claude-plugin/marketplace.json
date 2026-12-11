@@ -1,0 +1,14 @@
+{
+  "name": "live-explainer",
+  "description": "Narrated explainer videos that start playing while they are still being made.",
+  "owner": {
+    "name": "kolinhuang0427"
+  },
+  "plugins": [
+    {
+      "name": "live-explainer",
+      "source": "./plugin",
+      "description": "Explains a codebase or topic as a narrated video that starts playing while later parts are still being made, with MP4 export."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>Live Explainer Stage</title>
+  <link rel="stylesheet" href="./stage/theme.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #0B0E14;
+    }
+    #stage-root {
+      width: 1920px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-root" data-lx-stage-standalone></div>
+  <script type="module" src="./stage/runtime.js"></script>
+</body>
+</html>

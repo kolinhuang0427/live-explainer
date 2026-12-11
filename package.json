@@ -1,0 +1,17 @@
+{
+  "name": "live-explainer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:kolinhuang0427/live-explainer",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=2 \"tests/**/*.test.mjs\"",
+    "lint": "node tests/tools/lint.mjs",
+    "qa:screens": "node qa/screens.mjs",
+    "demo:export": "node qa/demo-export.mjs"
+  }
+}

@@ -1,0 +1,427 @@
+{
+  "title": "TinyLink URL Shortener",
+  "subtitle": "How a zero-dependency Node service shortens, stores, and redirects links",
+  "outline": [
+    {
+      "id": "ch1",
+      "title": "Overview and layout",
+      "summary": "What TinyLink does and how its modules fit together."
+    },
+    {
+      "id": "ch2",
+      "title": "Following a request",
+      "summary": "Tracing a shorten request from the router to storage."
+    },
+    {
+      "id": "ch3",
+      "title": "Core mechanisms and limits",
+      "summary": "Collision probing, persistence, read vs write paths, and body guards."
+    },
+    {
+      "id": "ch4",
+      "title": "Wrap-up",
+      "summary": "Key design takeaways and how to verify locally."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s01-hook",
+      "chapter": "ch1",
+      "type": "title",
+      "kicker": "Codebase Walkthrough",
+      "title": "Inside TinyLink",
+      "subtitle": "A zero-dependency Node URL shortener built in four small modules",
+      "beats": [
+        {
+          "say": "A link shortener has two jobs that pull in opposite directions: it has to save every new link safely, and it has to send readers on their way instantly."
+        },
+        {
+          "say": "Let's see how TinyLink manages both, using nothing but what comes with Node."
+        }
+      ]
+    },
+    {
+      "id": "s02-what",
+      "chapter": "ch1",
+      "type": "bullets",
+      "heading": "What TinyLink gives callers",
+      "items": [
+        {
+          "text": "Idempotent short codes",
+          "detail": "Submitting the same URL twice returns the existing seven-character code."
+        },
+        {
+          "text": "In-memory redirects",
+          "detail": "Redirects read directly from a JavaScript Map with zero disk I/O."
+        },
+        {
+          "text": "Crash-safe append log",
+          "detail": "New links append as JSON lines so the Map rebuilds on restart."
+        }
+      ],
+      "beats": [
+        {
+          "say": "TinyLink is a tiny HTTP service, and it makes you three promises."
+        },
+        {
+          "say": "First, shorten the same link twice, and you get the same seven-character code back."
+        },
+        {
+          "say": "Second, following a short link never touches the disk. The answer is already sitting in memory."
+        },
+        {
+          "say": "And third, every new link is written to a log file. So if the server restarts, your links are still there."
+        }
+      ]
+    },
+    {
+      "id": "s03-map",
+      "chapter": "ch1",
+      "type": "filetree",
+      "label": "sample-repo/",
+      "entries": [
+        {
+          "path": "package.json",
+          "note": "Zero-dependency ESM manifest"
+        },
+        {
+          "path": "src/server.mjs",
+          "note": "Binds 127.0.0.1 and wires store to router"
+        },
+        {
+          "path": "src/router.mjs",
+          "note": "Dispatches shorten, stats, and redirects"
+        },
+        {
+          "path": "src/store.mjs",
+          "note": "Two Maps plus append-only JSONL log"
+        },
+        {
+          "path": "src/hash.mjs",
+          "note": "URL validation and SHA-256 base64url codes"
+        },
+        {
+          "path": "test/shortener.test.mjs",
+          "note": "End-to-end HTTP and restart tests"
+        }
+      ],
+      "beats": [
+        {
+          "say": "The whole project is six files. There isn't a single package to install.",
+          "focus": "all"
+        },
+        {
+          "say": "`server.mjs` starts things up, and `router.mjs` decides what to do with each request.",
+          "focus": [
+            "src/server.mjs",
+            "src/router.mjs"
+          ]
+        },
+        {
+          "say": "The other two do the real work: `hash.mjs` makes the codes, and `store.mjs` remembers the links.",
+          "focus": [
+            "src/hash.mjs",
+            "src/store.mjs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s04-ch2",
+      "chapter": "ch2",
+      "type": "section",
+      "number": "02",
+      "summary": "Following one shorten request from the HTTP socket to disk.",
+      "beats": [
+        {
+          "say": "So what actually happens when you shorten a link? Let's follow one request, all the way down to the disk."
+        }
+      ]
+    },
+    {
+      "id": "s05-flow",
+      "chapter": "ch2",
+      "type": "diagram",
+      "heading": "How a request flows through TinyLink",
+      "direction": "lr",
+      "nodes": [
+        {
+          "id": "client",
+          "label": "HTTP Client",
+          "sublabel": "POST or GET",
+          "kind": "actor"
+        },
+        {
+          "id": "router",
+          "label": "Router",
+          "sublabel": "Parse and dispatch",
+          "kind": "module",
+          "file": "src/router.mjs"
+        },
+        {
+          "id": "hash",
+          "label": "Hasher",
+          "sublabel": "Validate and digest",
+          "kind": "module",
+          "file": "src/hash.mjs"
+        },
+        {
+          "id": "store",
+          "label": "Link Store",
+          "sublabel": "byCode and byUrl Maps",
+          "kind": "store",
+          "file": "src/store.mjs"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "router",
+          "label": "HTTP request"
+        },
+        {
+          "from": "router",
+          "to": "hash",
+          "label": "normalizeUrl"
+        },
+        {
+          "from": "router",
+          "to": "store",
+          "label": "save or resolve"
+        },
+        {
+          "from": "store",
+          "to": "hash",
+          "label": "makeCode"
+        }
+      ],
+      "beats": [
+        {
+          "say": "It starts with a client sending a link to the router.",
+          "reveal": [
+            "client",
+            "router"
+          ],
+          "focus": [
+            "router"
+          ]
+        },
+        {
+          "say": "Before anything gets saved, the router asks the hasher one question: is this really a web address?",
+          "reveal": [
+            "hash"
+          ],
+          "focus": [
+            "hash"
+          ]
+        },
+        {
+          "say": "If it is, the link goes to the store. And if the store hasn't seen it before, it asks the hasher for a new code.",
+          "reveal": [
+            "store"
+          ],
+          "focus": [
+            "store"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s06-router",
+      "chapter": "ch2",
+      "type": "code",
+      "title": "POST /shorten handler",
+      "source": {
+        "file": "src/router.mjs",
+        "start": 40,
+        "end": 53
+      },
+      "beats": [
+        {
+          "say": "Here's that step in the code. When a shorten request comes in, `readJsonBody` reads it and parses the JSON.",
+          "focus": [
+            40,
+            46
+          ],
+          "note": "Rejects malformed JSON with HTTP 400"
+        },
+        {
+          "say": "Then `normalizeUrl` checks the link. If it isn't HTTP or HTTPS, the request stops right here, with an error.",
+          "focus": [
+            47,
+            50
+          ],
+          "note": "Blocks javascript: or malformed URLs"
+        },
+        {
+          "say": "If it's fine, the store saves it. You get a 201 for a brand new link, or a 200 if it was already there.",
+          "focus": [
+            51,
+            53
+          ],
+          "note": "Status code signals created vs reused"
+        }
+      ]
+    },
+    {
+      "id": "s07-collision",
+      "chapter": "ch3",
+      "type": "steps",
+      "heading": "How `store.save` assigns a code",
+      "steps": [
+        {
+          "title": "Check reverse index",
+          "text": "Look up the normalized URL in `byUrl` and return immediately if found."
+        },
+        {
+          "title": "Hash with attempt",
+          "text": "Digest the URL with SHA-256 and slice the first seven base64url chars."
+        },
+        {
+          "title": "Probe collisions",
+          "text": "If `byCode` already holds that code, increment `attempt` and hash again."
+        },
+        {
+          "title": "Persist before reply",
+          "text": "Update both Maps and append the JSON line to disk synchronously."
+        }
+      ],
+      "beats": [
+        {
+          "say": "Saving sounds simple, but there's a catch: two different links could end up with the same code. Here's how the store deals with that."
+        },
+        {
+          "say": "First, it checks whether it already knows this exact link. If it does, it's done."
+        },
+        {
+          "say": "If not, it hashes the link with SHA-256, and keeps just seven characters."
+        },
+        {
+          "say": "Now, what if another link already has those seven? Then it adds one to a counter, and hashes again."
+        },
+        {
+          "say": "Once it finds a free code, it updates memory, writes the link to disk, and only then answers you."
+        }
+      ]
+    },
+    {
+      "id": "s08-store",
+      "chapter": "ch3",
+      "type": "code",
+      "title": "Idempotency, probing, and persistence",
+      "source": {
+        "file": "src/store.mjs",
+        "start": 19,
+        "end": 37
+      },
+      "beats": [
+        {
+          "say": "And this is the real thing. The first thing it does is look the link up in `byUrl`, so a repeat costs almost nothing.",
+          "focus": [
+            19,
+            23
+          ],
+          "note": "Returns created: false on repeat"
+        },
+        {
+          "say": "This loop is the part that handles clashes. It keeps calling `makeCode` with a higher attempt number until the code is free.",
+          "focus": [
+            24,
+            29
+          ],
+          "note": "Seven base64url chars = 42 bits"
+        },
+        {
+          "say": "Only then does it update memory, and add one line to the log with `appendFileSync`.",
+          "focus": [
+            30,
+            36
+          ],
+          "note": "Skipped when logPath is null in memory mode"
+        }
+      ]
+    },
+    {
+      "id": "s09-paths",
+      "chapter": "ch3",
+      "type": "compare",
+      "heading": "Read path versus write path",
+      "left": {
+        "title": "GET redirect",
+        "points": [
+          "Looks up code in byCode Map",
+          "Increments hits counter in RAM",
+          "Replies 302 with Location header"
+        ]
+      },
+      "right": {
+        "title": "POST shorten",
+        "points": [
+          "Reads capped JSON request body",
+          "Validates HTTP or HTTPS scheme",
+          "Appends JSON line to links log"
+        ]
+      },
+      "beats": [
+        {
+          "say": "So reading is cheap. A redirect looks in memory, counts the visit, and sends you on with a 302.",
+          "show": "left"
+        },
+        {
+          "say": "Writing does more. It parses the JSON, checks the link, and adds a line to the file on disk.",
+          "show": "right"
+        },
+        {
+          "say": "That split is the whole trick. The log can grow as long as it likes, and redirects stay just as fast.",
+          "show": "both"
+        }
+      ]
+    },
+    {
+      "id": "s10-guard",
+      "chapter": "ch3",
+      "type": "callout",
+      "value": "1 MB",
+      "label": "MAX_BODY_BYTES stream guard",
+      "text": "Oversized payloads destroy the request stream immediately with HTTP 413 before JSON parsing.",
+      "beats": [
+        {
+          "say": "There's one more thing to watch out for: what if somebody sends a huge request? `readJsonBody` counts the bytes as they arrive."
+        },
+        {
+          "say": "The moment they pass one megabyte, it stops reading and rejects the request as too large."
+        }
+      ]
+    },
+    {
+      "id": "s11-recap",
+      "chapter": "ch4",
+      "type": "recap",
+      "heading": "TinyLink in four ideas",
+      "points": [
+        "Four small ESM modules run with zero npm dependencies.",
+        "Dual Maps make duplicate shortens idempotent and redirects O(1).",
+        "An append-only JSONL log restores every link across restarts.",
+        "Stream size caps and scheme checks reject bad input early."
+      ],
+      "next": "Run `npm test` inside `sample-repo` to verify idempotency, redirects, and restart reload.",
+      "beats": [
+        {
+          "say": "So, what should you remember about TinyLink?"
+        },
+        {
+          "say": "It runs on plain Node. There's nothing to install."
+        },
+        {
+          "say": "Two maps in memory make redirects fast, and make sure the same link always gets the same code."
+        },
+        {
+          "say": "The log on disk brings every link back when the server restarts."
+        },
+        {
+          "say": "And the router turns away bad links and oversized requests before they can do any harm."
+        }
+      ]
+    }
+  ]
+}
